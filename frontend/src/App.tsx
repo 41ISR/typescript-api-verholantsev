@@ -1,6 +1,88 @@
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react"
 import "./App.css"
+import { Form } from "./components/Form"
+import { type ICreateUserRequest, type IUser } from "./types"
+import { User } from "./components/User"
+import { apiClient, ApiError } from "./api/client"
 
 export default function App() {
+    const [formData, setFormData] = useState<ICreateUserRequest>({
+        name: "",
+        email: ""
+    })
+    const [users, setUsers] = useState<IUser[]>([])
+    const [isLoading, setIsLoading] = useState(false)
+    const [error, setError] = useState<null | string>(null)
+
+    const fetchUsers = async () => {
+        setIsLoading(true)
+        try {
+            const response = await apiClient.getUsers()
+
+            if (response.success && response.data) {
+                setUsers(response.data)
+            } else {
+                setError(response.error || "Failed to fetch users")
+            }
+        } catch (error) {
+            if (error instanceof ApiError) {
+                setError(`Error ${error.status}: ${error.message}`)
+            } else {
+                setError("Unexpected error")
+            }
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        fetchUsers()
+        // apiClient.get("/users", {id: 1, prop: "123"})
+    }, [])
+
+    const handleInputChange = (
+        e: ChangeEvent<HTMLInputElement>
+    ) => {
+        const { name, value } = e.target
+        setFormData(old =>
+            ({ ...old, [name]: value })
+        )
+    }
+
+    const handleSubmit = async (e: FormEvent) => {
+        e.preventDefault()
+        setError(null)
+
+        if (!formData.name.trim() || !formData.email.trim()) {
+            setError("Name and email are required")
+            return
+        }
+
+        
+    }
+
+    const handleDelete = async (id: number) => {
+        try {
+            const response = await apiClient.deleteUser(id)
+
+            if (response.success) {
+                fetchUsers()
+                // setFormData({
+                //     name: "", email: ""
+                // })
+            } else {
+                setError(response.error || "Failed to create user")
+            }
+        } catch (error) {
+            if (error instanceof ApiError) {
+                setError(`Error ${error.status}: ${error.message}`)
+            } else {
+                setError("Unexpected error")
+            }
+        }
+
+    }
+
     return (
         <div className="app">
             <header className="header">
@@ -8,40 +90,28 @@ export default function App() {
             </header>
 
             <main className="main">
+                {error && <div className="error-banner">
+                    {error}
+                    <button onClick={() => setError(null)} className="error-close">x</button>
+                </div>}
                 <section className="form-section">
                     <h2>Add New User</h2>
-                    <form className="user-form">
-                        <div className="form-group">
-                            <label htmlFor="name">Name:</label>
-                            <input
-                                type="text"
-                                id="name"
-                                placeholder="John Doe"
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label htmlFor="email">Email:</label>
-                            <input
-                                type="email"
-                                id="email"
-                                placeholder="john@example.com"
-                            />
-                        </div>
-
-                        <button type="submit" className="btn btn-primary">
-                            Create User
-                        </button>
-                    </form>
+                    <Form handleSubmit={handleSubmit} handleInputChange={handleInputChange} formData={formData} />
                 </section>
 
                 <section className="users-section">
                     <div className="section-header">
                         <h2>Users</h2>
-                        <button className="btn btn-secondary">Refresh</button>
+                        <button onClick={fetchUsers} className="btn btn-secondary">Refresh</button>
                     </div>
 
-                    <div className="users-list"></div>
+                    {isLoading && users.length === 0 ?
+                        (<div className="loading">
+                            Loading users...
+                        </div>) :
+                        (<div className="users-list">
+                            {users.map((el, i) => <User handleDelete={handleDelete} key={i} {...el} />)}
+                        </div>)}
                 </section>
             </main>
         </div>

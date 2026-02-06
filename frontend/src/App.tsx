@@ -58,14 +58,18 @@ export default function App() {
             return
         }
 
-        try {
-            const response = await apiClient.createUser(formData)
+        
+    }
 
-            if (response.success && response.data) {
+    const handleDelete = async (id: number) => {
+        try {
+            const response = await apiClient.deleteUser(id)
+
+            if (response.success) {
                 fetchUsers()
-                setFormData({
-                    name: "", email: ""
-                })
+                // setFormData({
+                //     name: "", email: ""
+                // })
             } else {
                 setError(response.error || "Failed to create user")
             }
@@ -76,11 +80,7 @@ export default function App() {
                 setError("Unexpected error")
             }
         }
-    }
 
-    const handleDelete = async (id: number) => {
-        await apiClient.deleteUser(id)
-        fetchUsers()
     }
 
     return (
